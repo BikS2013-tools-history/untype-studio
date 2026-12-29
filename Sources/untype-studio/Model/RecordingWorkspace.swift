@@ -581,7 +581,7 @@ final class RecordingWorkspace {
         let url = minutesURL
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         do {
-            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            try Trash.move(url)
             dismissMinutesError()
             reloadMinutes()
             onFilesChanged?(nil)

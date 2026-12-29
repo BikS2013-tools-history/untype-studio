@@ -182,9 +182,7 @@ public enum RecordingFileOps {
         try ensureNotRecording(recording, now: now, fileManager: fileManager)
         var trashed: [URL] = []
         for item in trashItems(recording, libraryRoot: libraryRoot, fileManager: fileManager) {
-            var result: NSURL?
-            try fileManager.trashItem(at: item, resultingItemURL: &result)
-            trashed.append((result as URL?) ?? item)
+            trashed.append(try Trash.move(item, fileManager: fileManager))
         }
         return trashed
     }
@@ -222,9 +220,7 @@ public enum RecordingFileOps {
         try ensureNotRecording(recording, now: now, fileManager: fileManager)
         var trashed: [URL] = []
         for item in trackItems(role, of: recording, fileManager: fileManager) {
-            var result: NSURL?
-            try fileManager.trashItem(at: item, resultingItemURL: &result)
-            trashed.append((result as URL?) ?? item)
+            trashed.append(try Trash.move(item, fileManager: fileManager))
         }
         return trashed
     }
@@ -269,9 +265,7 @@ public enum RecordingFileOps {
         }
         var trashed: [URL] = []
         for r in rewritten {
-            var result: NSURL?
-            try fileManager.trashItem(at: r.track.url, resultingItemURL: &result)
-            trashed.append((result as URL?) ?? r.track.url)
+            trashed.append(try Trash.move(r.track.url, fileManager: fileManager))
             try fileManager.moveItem(at: r.temp, to: r.track.url)
         }
         progress(1)

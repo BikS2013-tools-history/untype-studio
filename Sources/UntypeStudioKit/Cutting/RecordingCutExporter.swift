@@ -131,9 +131,13 @@ public enum RecordingCutExporter {
     /// transcript is re-timed, and `studio.json` keeps the speaker names,
     /// the linked meeting and the echo delay, with exact timing.
     ///
-    /// Everything is first written to a hidden folder inside the
-    /// recording's folder, so a failure while cutting leaves the
-    /// recording as it was. Only then do the files as they were go to
+    /// Everything is first written to a temporary folder, so a failure
+    /// while cutting leaves the recording as it was. That folder is the
+    /// system's item-replacement folder for the recording's volume, not
+    /// one inside the recording's folder: in a library kept in iCloud
+    /// Drive, iCloud saw a hidden folder there, and when the folder was
+    /// removed it also deleted files that had already been moved out of
+    /// it into the recording (2026-12-15). Only then do the files as they were go to
     /// the Trash (Finder's Put Back restores them, once the new files
     /// are moved away) and the new ones take their names. Other files of
     /// the recording (minutes, Q&A, text exports) are left alone: the
@@ -162,10 +166,12 @@ public enum RecordingCutExporter {
             throw AudioCutError.unreadable(missing.url, "its lines are not loaded")
         }
 
-        // Hidden, so a scan in between does not see a new recording.
-        let staging = recording.folder.appendingPathComponent(".cutting-\(recording.stem)", isDirectory: true)
-        try? fm.removeItem(at: staging)
-        defer { try? fm.removeItem(at: staging) }
+        // Outside the recording's folder (see above), on the same volume,
+        // so the new files move into place without being copied.
+        let workArea = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                  appropriateFor: recording.folder, create: true)
+        defer { try? fm.removeItem(at: workArea) }
+        let staging = workArea.appendingPathComponent("cutting-\(recording.stem)", isDirectory: true)
         let result = try export(
             recording: recording, plan: plan, entriesByTranscript: entriesByTranscript,
             audioStart: audioStart, metadata: metadata, silence: silence,
@@ -190,10 +196,9 @@ public enum RecordingCutExporter {
                 let original = recording.folder.appendingPathComponent(name)
                 var inTrash: URL?
                 if fm.fileExists(atPath: original.path) {
-                    var out: NSURL?
-                    try fm.trashItem(at: original, resultingItemURL: &out)
-                    inTrash = out as URL?
-                    if let inTrash { trashed.append(inTrash) }
+                    let moved = try Trash.move(original, fileManager: fm)
+                    inTrash = moved
+                    trashed.append(moved)
                 }
                 swapped.append((original, inTrash))
                 try fm.moveItem(at: staging.appendingPathComponent(name), to: original)
@@ -215,8 +220,7 @@ public enum RecordingCutExporter {
         for transcript in recording.transcripts {
             let backup = recording.folder.appendingPathComponent(transcript.url.lastPathComponent + ".orig")
             guard fm.fileExists(atPath: backup.path) else { continue }
-            var out: NSURL?
-            if (try? fm.trashItem(at: backup, resultingItemURL: &out)) != nil, let url = out as URL? { trashed.append(url) }
+            if let url = try? Trash.move(backup, fileManager: fm) { trashed.append(url) }
         }
         progress(1)
         return InPlaceCutResult(removedSeconds: result.removedSeconds, droppedLines: result.droppedLines, trashed: trashed)

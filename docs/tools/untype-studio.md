@@ -421,6 +421,15 @@
         (decided with the user on 2026-11-22). Both ask first, and what
         they replace goes to the Trash, not away for good.
 
+        A library kept in iCloud Drive (for example a recordings folder
+        linked into it) is handled since 2026-12-15 (checked on 2026-12-16 in the
+        app, on a copy of a recording): what is replaced
+        goes to iCloud Drive's Trash. macOS refuses to trash there a file
+        the app did not place itself, so such a file is first renamed away
+        and back; if it is still refused it is moved into that Trash
+        without Finder's Put Back. Each step is written to the log
+        (subsystem `com.giorgosmarinos.untype-studio`, category `trash`).
+
         - **Remove from this recording** (Tracks box) *Mic…* / *System…*:
           the track's audio file and that channel's transcript
           (`<stem>.microphone.transcript.jsonl` or
